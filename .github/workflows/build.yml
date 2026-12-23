@@ -1,0 +1,69 @@
+name: Build EQ2Clone VST3 - Windows Only Cached
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    name: Windows VST3
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Cache JUCE and Build Deps
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/_deps
+            ~/AppData/Local/JUCE
+            C:/Users/runneradmin/AppData/Local/JUCE
+            build/CMakeCache.txt
+            build/CMakeFiles
+          key: windows-juce-${{ hashFiles('CMakeLists.txt') }}-v7.0.12-${{ hashFiles('src/**') }}
+          restore-keys: |
+            windows-juce-
+
+      - name: Configure CMake
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: List artifacts
+        shell: pwsh
+        run: |
+          Get-ChildItem -Recurse build | Select-Object FullName -First 100
+          dir build\EQ2Clone_artefacts\Release\VST3 -ErrorAction SilentlyContinue | Format-List
+          dir build\EQ2Clone_artefacts\VST3 -ErrorAction SilentlyContinue | Format-List
+
+      - name: Upload VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: EQ2Clone-Windows-VST3
+          path: |
+            build/**/EQ2Clone.vst3
+            build/**/EQ2Clone_artefacts/**/VST3/**
+            build/EQ2Clone_artefacts/Release/VST3/**
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload Standalone
+        uses: actions/upload-artifact@v4
+        with:
+          name: EQ2Clone-Windows-Standalone
+          path: |
+            build/**/EQ2Clone.exe
+            build/EQ2Clone_artefacts/Release/Standalone/**
+          if-no-files-found: warn
+          retention-days: 30

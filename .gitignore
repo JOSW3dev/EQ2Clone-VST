@@ -1,0 +1,9 @@
+build/
+build*/
+*.user
+*.suo
+.vs/
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
