@@ -205,9 +205,9 @@ void Band::design (const BandParams& p, double sr)
 {
     const int t = kUiToInternal[std::clamp (p.typeUI, 0, 7)];
     const double gainDb = p.gainDb;
-    stages.clear ();
     if (t < 1)
     {
+        stages.clear ();
         countdown = 0; // Disabled
         return;
     }
@@ -219,8 +219,19 @@ void Band::design (const BandParams& p, double sr)
         countdown = -1;
 
     auto coeffs = designBand (t, p.freqHz, p.bwPercent / 100.0, gainDb, p.order, sr);
-    stages.reserve (coeffs.size ());
-    for (const auto& c : coeffs) stages.emplace_back (c);
+    // Preserva el estado de los biquads si el numero de etapas no cambia:
+    // el original solo reescribe coeficientes (FUN_006f5fe0), no el estado.
+    if (stages.size () == coeffs.size ())
+    {
+        for (size_t i = 0; i < coeffs.size (); ++i)
+            stages[i].setCoefficients (coeffs[i]);
+    }
+    else
+    {
+        stages.clear ();
+        stages.reserve (coeffs.size ());
+        for (const auto& c : coeffs) stages.emplace_back (c);
+    }
 }
 
 void Band::process (float* left, float* right, int numSamples)
@@ -336,6 +347,11 @@ void EQ2Engine::prepare (double sampleRateIn, bool oversampleIn, bool smoothingI
 void EQ2Engine::setBand (int band, const BandParams& p)
 {
     if (band < 0 || band >= kNumBands) return;
+    // Sin suavizado, saltar rediseno si los parametros no cambiaron.
+    if (! smoothing && p.gainDb == params[band].gainDb && p.freqHz == params[band].freqHz
+        && p.bwPercent == params[band].bwPercent && p.typeUI == params[band].typeUI
+        && p.order == params[band].order)
+        return;
     params[band] = p;
     // Con suavizado activado, el rediseno ocurre en process() a traves de
     // smoothParams (equivalente a la cola FUN_006f9990/FUN_006f9aa0).

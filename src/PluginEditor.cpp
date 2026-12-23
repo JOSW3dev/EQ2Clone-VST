@@ -186,10 +186,8 @@ void EQGraph::mouseWheelMove (const juce::MouseEvent& e,
 
 EQ2Editor::EQ2Editor (EQ2Processor& p) : AudioProcessorEditor (p), processor (p)
 {
-    setSize (1100, 640);
-    setResizable (true, true);
-    setResizeLimits (700, 420, 1600, 1000);
-
+    // IMPORTANTE: crear todos los hijos ANTES de setSize(), porque
+    // setSize() dispara resized() de forma sincrona.
     graph = std::make_unique<EQGraph> (processor);
     addAndMakeVisible (*graph);
 
@@ -258,6 +256,9 @@ EQ2Editor::EQ2Editor (EQ2Processor& p) : AudioProcessorEditor (p), processor (p)
     defaultButton->onClick = [this] { setAllDefaults (); };
     addAndMakeVisible (*defaultButton);
 
+    setSize (1100, 640);
+    setResizable (true, true);
+    setResizeLimits (700, 420, 1600, 1000);
     startTimerHz (30);
 }
 
@@ -268,7 +269,9 @@ void EQ2Editor::timerCallback ()
 
 void EQ2Editor::resized ()
 {
+    if (graph == nullptr || gainSliders[0] == nullptr) return; // aun en construccion
     auto area = getLocalBounds ();
+    (void) area;
     graph->setBounds (0, 0, 760, 470);
 
     const int rightX = 770;
