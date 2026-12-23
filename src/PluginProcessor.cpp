@@ -21,17 +21,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout EQ2Processor::createParamete
     {
         const String id = String (b);
         layout.add (std::make_unique<AudioParameterFloat> (
-            "gain" + id, "Gain " + id, NormalisableRange<double> (-18.0, 18.0, 0.01), 0.0));
+            "gain" + id, "Gain " + id, NormalisableRange<float> (-18.0f, 18.0f, 0.01f), 0.0f));
         // Mapeo logaritmico exacto del original: freq = 20 * 1000^t.
-        auto freqRange = NormalisableRange<double> (
-            20.0, 20000.0,
-            [](double, double, double n) { return 20.0 * std::pow (1000.0, n); },
-            [](double, double, double v) { return std::log (v / 20.0) / std::log (1000.0); });
+        auto freqRange = NormalisableRange<float> (
+            20.0f, 20000.0f,
+            [](float, float, float n) { return 20.0f * std::pow (1000.0f, n); },
+            [](float, float, float v) { return std::log (v / 20.0f) / std::log (1000.0f); });
         layout.add (std::make_unique<AudioParameterFloat> (
-            "freq" + id, "Frequency " + id, freqRange, kDefaultFreqs[b]));
+            "freq" + id, "Frequency " + id, freqRange, static_cast<float> (kDefaultFreqs[b])));
         layout.add (std::make_unique<AudioParameterFloat> (
-            "bw" + id, "Bandwidth " + id, NormalisableRange<double> (0.0, 100.0, 0.01),
-            kDefaultQ[b]));
+            "bw" + id, "Bandwidth " + id, NormalisableRange<float> (0.0f, 100.0f, 0.01f),
+            static_cast<float> (kDefaultQ[b])));
 
         StringArray typeChoices;
         for (int t = 0; t < 8; ++t) typeChoices.add (eq2::kTypeNames[t]);
@@ -45,7 +45,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout EQ2Processor::createParamete
     }
 
     layout.add (std::make_unique<AudioParameterFloat> (
-        "globalGain", "Main Level", NormalisableRange<double> (-18.0, 18.0, 0.01), 0.0));
+        "globalGain", "Main Level", NormalisableRange<float> (-18.0f, 18.0f, 0.01f), 0.0f));
     layout.add (std::make_unique<AudioParameterBool> ("oversample", "HQ (2x oversampling)", true));
     layout.add (std::make_unique<AudioParameterBool> ("smoothing", "Parameter smoothing", false));
 
