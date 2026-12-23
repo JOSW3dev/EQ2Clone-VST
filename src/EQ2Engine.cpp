@@ -404,7 +404,8 @@ void EQ2Engine::process (float* left, float* right, int numSamples)
         return;
     }
 
-    upBuffer.resize (static_cast<size_t> (numSamples) * 2);
+    // upL y upR ocupan 2*numSamples floats cada uno: total 4*numSamples.
+    upBuffer.resize (static_cast<size_t> (numSamples) * 4);
     float* upL = upBuffer.data ();
     float* upR = upBuffer.data () + numSamples * 2;
     up.upsample (left, numSamples, upL, 0);
