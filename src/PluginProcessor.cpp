@@ -1,6 +1,8 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 
+#include <cmath>
+
 namespace {
 // Preset Default verificado en los .fst de FL Studio 2025
 // (freqs raw 10923/18204/25486/32768/40050/47332/54613, Q raw
@@ -13,15 +15,18 @@ const int kDefaultTypes[7] = { 5, 6, 6, 6, 6, 6, 7 }; // Low shelf, Peaking x5, 
 juce::AudioProcessorValueTreeState::ParameterLayout EQ2Processor::createParameterLayout ()
 {
     using namespace juce;
-    ParameterLayout layout;
+    juce::AudioProcessorValueTreeState::ParameterLayout layout;
 
     for (int b = 0; b < eq2::kNumBands; ++b)
     {
         const String id = String (b);
         layout.add (std::make_unique<AudioParameterFloat> (
             "gain" + id, "Gain " + id, NormalisableRange<double> (-18.0, 18.0, 0.01), 0.0));
-        auto freqRange = NormalisableRange<double> (20.0, 20000.0, 0.0, 1.0);
-        freqRange.setSkewForCentreValue (1000.0);
+        // Mapeo logaritmico exacto del original: freq = 20 * 1000^t.
+        auto freqRange = NormalisableRange<double> (
+            20.0, 20000.0,
+            [](double, double, double n) { return 20.0 * std::pow (1000.0, n); },
+            [](double, double, double v) { return std::log (v / 20.0) / std::log (1000.0); });
         layout.add (std::make_unique<AudioParameterFloat> (
             "freq" + id, "Frequency " + id, freqRange, kDefaultFreqs[b]));
         layout.add (std::make_unique<AudioParameterFloat> (
@@ -79,14 +84,16 @@ juce::AudioProcessorEditor* EQ2Processor::createEditor ()
 void EQ2Processor::getStateInformation (juce::MemoryBlock& destData)
 {
     if (auto xml = apvts.copyState ().createXml ())
-        juce::copyXmlToBinary (*xml, destData);
+        juce::AudioProcessor::copyXmlToBinary (*xml, destData);
 }
 
 void EQ2Processor::setStateInformation (const void* data, int sizeInBytes)
 {
-    if (auto xml = juce::parseXML (juce::CharPointer::fromUTF8 (
-            static_cast<const char*> (data), static_cast<size_t> (sizeInBytes))))
-        apvts.replaceState (juce::ValueTree::fromXml (*xml));
+    if (auto xmlState = juce::AudioProcessor::getXmlFromBinary (data, sizeInBytes))
+    {
+        if (xmlState->hasTagName (apvts.state.getType ()))
+            apvts.replaceState (juce::ValueTree::fromXml (*xmlState));
+    }
     refreshEngineFromParams ();
 }
 
